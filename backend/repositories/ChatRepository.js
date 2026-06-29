@@ -5,10 +5,7 @@ class ChatRepository {
     return Chat.findOne({
       isGroupChat: false,
       isDeleted: false,
-      $and: [
-        { users: { $elemMatch: { $eq: user1Id } } },
-        { users: { $elemMatch: { $eq: user2Id } } }
-      ]
+      users: { $all: [user1Id, user2Id], $size: 2 }
     }).populate('users', '-password').populate('latestMessage');
   }
 

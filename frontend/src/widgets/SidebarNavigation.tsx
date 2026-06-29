@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuthStore } from '../features/auth/store/auth.store';
-import { useTheme } from '../../providers/ThemeProvider';
+import { useTheme } from '../providers/ThemeProvider';
 import { LogOut, MessageSquare, Users, Settings, Moon, Sun, Terminal } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { SettingsModal } from './SettingsModal';

@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Moon, Sun, Bell, Shield, Key } from 'lucide-react';
-import { useTheme } from '../../providers/ThemeProvider';
+import { useTheme } from '../providers/ThemeProvider';
 
 interface SettingsModalProps {
   isOpen: boolean;

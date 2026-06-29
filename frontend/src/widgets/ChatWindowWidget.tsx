@@ -1,34 +1,82 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Paperclip, Smile, Send, MoreVertical, Phone, Video } from 'lucide-react';
-import { Virtuoso } from 'react-virtuoso';
+import { Virtuoso, VirtuosoHandle } from 'react-virtuoso';
 import { MessageRenderer } from '../features/chat/components/MessageRenderer';
 import { useAuthStore } from '../features/auth/store/auth.store';
-
-// Mock Data
-const MOCK_MESSAGES = Array.from({ length: 100 }, (_, i) => ({
-  _id: `msg-${i}`,
-  content: `This is message number ${i}`,
-  sender: {
-    _id: i % 2 === 0 ? 'me' : 'them',
-    name: i % 2 === 0 ? 'Soham' : 'Alice',
-  },
-  createdAt: new Date().toISOString(),
-}));
+import { useChatStore } from '../features/chat/store/chat.store';
+import { useQueryClient } from '@tanstack/react-query';
+import { useMessagesQuery, useSendMessageMutation, useChatsQuery, chatKeys } from '../features/chat/api/chat.query';
+import { useSocket } from '../providers/SocketProvider';
 
 const ChatWindowWidget = () => {
+  const queryClient = useQueryClient();
+  const { emit, subscribe, unsubscribe } = useSocket();
   const { user } = useAuthStore();
-  const [messages, setMessages] = useState(MOCK_MESSAGES);
+  const activeChatId = useChatStore((state) => state.activeChatId);
+  const { data: chats } = useChatsQuery();
+  const { data: messages = [], isLoading } = useMessagesQuery(activeChatId || '');
+  const { mutate: sendMessage, isPending } = useSendMessageMutation();
+  
+  const displayMessages = React.useMemo(() => [...messages].reverse(), [messages]);
+  
   const [inputText, setInputText] = useState('');
+  const virtuosoRef = useRef<VirtuosoHandle>(null);
+
+  // Auto-scroll on new message
+  useEffect(() => {
+    if (messages.length > 0) {
+      setTimeout(() => {
+        virtuosoRef.current?.scrollToIndex({ index: messages.length - 1, align: 'end', behavior: 'smooth' });
+      }, 100);
+    }
+  }, [messages.length]);
+
+  // Join Socket Room
+  useEffect(() => {
+    if (activeChatId) {
+      emit('join chat', activeChatId);
+    }
+  }, [activeChatId, emit]);
+
+  // Listen for real-time messages
+  useEffect(() => {
+    const handleNewMessage = (newMessageReceived: any) => {
+      // If the message is for the active chat, invalidate the messages query
+      if (activeChatId === (newMessageReceived.chat.id || newMessageReceived.chat)) {
+        queryClient.invalidateQueries({ queryKey: chatKeys.messages(activeChatId) });
+      }
+      // Invalidate the chat list to update the latest message
+      queryClient.invalidateQueries({ queryKey: chatKeys.all });
+    };
+
+    subscribe('receive_message', handleNewMessage);
+    return () => {
+      unsubscribe('receive_message', handleNewMessage);
+    };
+  }, [activeChatId, queryClient, subscribe, unsubscribe]);
+
+  if (!activeChatId) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center bg-white dark:bg-zinc-950 transition-colors h-full">
+        <div className="w-20 h-20 bg-gray-100 dark:bg-zinc-900 rounded-full flex items-center justify-center mb-4">
+          <MessageRenderer message={{isSystem: true, content: 'Select a chat'}} isOwn={false} />
+        </div>
+        <h2 className="text-xl font-bold text-gray-900 dark:text-white">Your Messages</h2>
+        <p className="text-gray-500 dark:text-zinc-400 mt-2 text-sm max-w-sm text-center">
+          Send private photos and messages to a friend or group.
+        </p>
+      </div>
+    );
+  }
+
+  const activeChat = chats?.find((c: any) => c.id === activeChatId);
+  const chatName = activeChat?.isGroupChat 
+    ? activeChat.chatName 
+    : activeChat?.users?.find((u: any) => u.id !== user?.id)?.name || 'Unknown';
 
   const handleSendMessage = () => {
     if (!inputText.trim()) return;
-    const newMessage = {
-      _id: `msg-new-${Date.now()}`,
-      content: inputText,
-      sender: { _id: user?._id || 'me', name: user?.name || 'Me' },
-      createdAt: new Date().toISOString(),
-    };
-    setMessages([...messages, newMessage]);
+    sendMessage({ chatId: activeChatId, content: inputText });
     setInputText('');
   };
 
@@ -38,11 +86,10 @@ const ChatWindowWidget = () => {
       <div className="h-16 flex items-center justify-between px-6 border-b border-gray-200 dark:border-zinc-800 bg-white/50 dark:bg-zinc-900/50 backdrop-blur-md shrink-0">
         <div className="flex items-center gap-4">
           <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold">
-            T
+            {chatName.charAt(0).toUpperCase()}
           </div>
           <div>
-            <h2 className="text-sm font-bold text-gray-900 dark:text-white">Team Engineering</h2>
-            <p className="text-xs text-green-500 font-medium">3 Online</p>
+            <h2 className="text-sm font-bold text-gray-900 dark:text-white">{chatName}</h2>
           </div>
         </div>
         
@@ -54,21 +101,28 @@ const ChatWindowWidget = () => {
         </div>
       </div>
 
-      {/* Message List Area (Virtualized) */}
+      {/* Message List Area */}
       <div className="flex-1 bg-gray-50/50 dark:bg-zinc-950 min-h-0">
-        <Virtuoso
-          className="h-full w-full custom-scrollbar"
-          data={messages}
-          initialTopMostItemIndex={messages.length - 1}
-          itemContent={(index, message) => {
-            const isOwn = message.sender._id === (user?._id || 'me');
-            return (
-              <div className="px-6 py-2">
-                <MessageRenderer message={message} isOwn={isOwn} />
-              </div>
-            );
-          }}
-        />
+        {isLoading ? (
+          <div className="flex justify-center items-center h-full">
+            <div className="animate-spin w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full"></div>
+          </div>
+        ) : (
+          <Virtuoso
+            ref={virtuosoRef}
+            className="h-full w-full custom-scrollbar"
+            data={displayMessages}
+            initialTopMostItemIndex={displayMessages.length > 0 ? displayMessages.length - 1 : 0}
+            itemContent={(index, message: any) => {
+              const isOwn = message.sender?.id === user?.id;
+              return (
+                <div className="px-6 py-2">
+                  <MessageRenderer message={message} isOwn={isOwn} />
+                </div>
+              );
+            }}
+          />
+        )}
       </div>
 
       {/* Message Composer */}
@@ -90,6 +144,7 @@ const ChatWindowWidget = () => {
             placeholder="Type a message..."
             className="flex-1 bg-transparent border-0 focus:ring-0 resize-none max-h-32 min-h-[40px] py-2 text-sm text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-zinc-400"
             rows={1}
+            disabled={isPending}
           />
 
           <button className="p-2 text-gray-500 hover:text-indigo-500 transition-colors rounded-lg">
@@ -97,7 +152,8 @@ const ChatWindowWidget = () => {
           </button>
           <button 
             onClick={handleSendMessage}
-            className="p-2 bg-indigo-600 hover:bg-indigo-700 text-white transition-colors rounded-lg shadow-sm"
+            disabled={isPending || !inputText.trim()}
+            className="p-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white transition-colors rounded-lg shadow-sm"
           >
             <Send size={18} />
           </button>

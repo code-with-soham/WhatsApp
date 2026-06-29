@@ -11,43 +11,25 @@ class MessageService {
       throw new ApiError(400, 'Message cannot be empty');
     }
 
-    // Prepare encryption (E2EE future-proofing)
-    let finalContent = content;
-    let isEncrypted = false;
-    let keyFingerprint = null;
-    let encryptionVersion = 'v1';
-
     // In a real E2EE system, the client sends encrypted content. 
-    // Here we simulate the abstraction.
-    if (content) {
-      const encryptedPayload = cryptoService.encryptMessage(content);
-      finalContent = encryptedPayload.encryptedData; // storing encrypted string
-      isEncrypted = true;
-      keyFingerprint = 'default-system-key';
-    }
+    // We will build client-side E2EE later. For now, store as plain text.
 
     const messageData = {
       sender: senderId,
-      content: finalContent,
+      content: content,
       chat: chatId,
       messageType,
       attachments,
-      isEncrypted,
-      encryptionVersion,
-      keyFingerprint
+      isEncrypted: false,
+      encryptionVersion: 'v1',
+      keyFingerprint: null
     };
 
-    const session = await mongoose.startSession();
-    session.startTransaction();
-
     try {
-      const message = await messageRepository.createMessageWithTransaction(messageData, session);
+      const message = await messageRepository.createMessage(messageData);
       
       // Update Chat's latest message
-      await Chat.findByIdAndUpdate(chatId, { latestMessage: message._id }, { session });
-
-      await session.commitTransaction();
-      session.endSession();
+      await Chat.findByIdAndUpdate(chatId, { latestMessage: message._id });
 
       const fullChat = await Chat.findById(chatId).populate('users', '-password');
 
@@ -56,9 +38,8 @@ class MessageService {
 
       return message;
     } catch (error) {
-      await session.abortTransaction();
-      session.endSession();
-      throw new ApiError(500, 'Failed to send message via transaction');
+      console.error('MESSAGE CREATION ERROR:', error);
+      throw new ApiError(500, `Failed to send message: ${error.message}`);
     }
   }
 

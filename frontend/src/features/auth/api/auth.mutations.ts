@@ -10,7 +10,7 @@ export const useLoginMutation = () => {
   return useMutation({
     mutationFn: authApi.login,
     onSuccess: (data) => {
-      setCredentials(data.user, data.token);
+      setCredentials(data as any, '');
       navigate('/');
     },
   });
@@ -23,7 +23,7 @@ export const useRegisterMutation = () => {
   return useMutation({
     mutationFn: authApi.register,
     onSuccess: (data) => {
-      setCredentials(data.user, data.token);
+      setCredentials(data as any, '');
       navigate('/');
     },
   });

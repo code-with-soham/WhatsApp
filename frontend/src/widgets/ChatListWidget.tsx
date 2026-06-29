@@ -1,13 +1,32 @@
 import React, { useState } from 'react';
 import { Search, Plus, Bell } from 'lucide-react';
-import { CreateGroupModal } from '../features/chat/components/CreateGroupModal';
+import { NewChatModal } from '../features/chat/components/NewChatModal';
+import { useChatsQuery } from '../features/chat/api/chat.query';
+import { useChatStore } from '../features/chat/store/chat.store';
+import { useAuthStore } from '../features/auth/store/auth.store';
 
 interface ChatListWidgetProps {
   onOpenNotifications?: () => void;
 }
 
 const ChatListWidget = ({ onOpenNotifications }: ChatListWidgetProps) => {
-  const [createGroupOpen, setCreateGroupOpen] = useState(false);
+  const [createChatOpen, setCreateChatOpen] = useState(false);
+  const { data: chats, isLoading } = useChatsQuery();
+  const activeChatId = useChatStore((state) => state.activeChatId);
+  const setActiveChatId = useChatStore((state) => state.setActiveChatId);
+  const { user } = useAuthStore();
+
+  const getChatName = (chat: any) => {
+    if (chat.isGroupChat) return chat.chatName;
+    const otherUser = chat.users.find((u: any) => u.id !== user?.id);
+    return otherUser ? otherUser.name : 'Unknown User';
+  };
+
+  const getChatAvatar = (chat: any) => {
+    if (chat.isGroupChat) return 'G';
+    const otherUser = chat.users.find((u: any) => u.id !== user?.id);
+    return otherUser ? otherUser.name.charAt(0).toUpperCase() : 'U';
+  };
 
   return (
     <>
@@ -24,7 +43,7 @@ const ChatListWidget = ({ onOpenNotifications }: ChatListWidgetProps) => {
                 <div className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 border-2 border-gray-50 dark:border-zinc-900 rounded-full"></div>
               </button>
               <button 
-                onClick={() => setCreateGroupOpen(true)}
+                onClick={() => setCreateChatOpen(true)}
                 className="p-2 bg-gray-200 dark:bg-zinc-800 rounded-full text-gray-600 dark:text-zinc-300 hover:bg-gray-300 dark:hover:bg-zinc-700 transition-colors"
               >
                 <Plus size={20} />
@@ -45,27 +64,50 @@ const ChatListWidget = ({ onOpenNotifications }: ChatListWidgetProps) => {
         </div>
 
         <div className="flex-1 overflow-y-auto p-2 custom-scrollbar">
-          {/* Mock Chat Item */}
-          <div className="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-200 dark:hover:bg-zinc-800/50 cursor-pointer transition-colors bg-white dark:bg-zinc-800/20 shadow-sm border border-gray-100 dark:border-zinc-800">
-            <div className="w-12 h-12 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-semibold relative shrink-0">
-              T
-              <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-zinc-900 rounded-full"></div>
+          {isLoading && (
+            <div className="flex justify-center p-4">
+              <div className="animate-spin w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full"></div>
             </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-gray-900 dark:text-white truncate">Team Engineering</h3>
-                <span className="text-xs text-indigo-500 dark:text-indigo-400 font-medium">12:30 PM</span>
+          )}
+
+          {!isLoading && chats?.map((chat: any) => {
+            const isActive = activeChatId === chat.id;
+            return (
+              <div 
+                key={chat.id}
+                onClick={() => setActiveChatId(chat.id)}
+                className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-colors shadow-sm border ${
+                  isActive 
+                    ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-800/50' 
+                    : 'bg-white dark:bg-zinc-800/20 border-gray-100 dark:border-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-800/50'
+                }`}
+              >
+                <div className="w-12 h-12 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-semibold relative shrink-0">
+                  {getChatAvatar(chat)}
+                  <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-zinc-900 rounded-full"></div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <h3 className={`text-sm font-semibold truncate ${isActive ? 'text-indigo-900 dark:text-indigo-100' : 'text-gray-900 dark:text-white'}`}>
+                      {getChatName(chat)}
+                    </h3>
+                    <span className="text-xs text-gray-500 dark:text-zinc-500 font-medium">
+                      {chat.latestMessage ? new Date(chat.latestMessage.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                    </span>
+                  </div>
+                  <p className="text-sm text-gray-500 dark:text-zinc-400 truncate mt-0.5">
+                    {chat.latestMessage ? chat.latestMessage.content : 'No messages yet'}
+                  </p>
+                </div>
               </div>
-              <p className="text-sm text-gray-500 dark:text-zinc-400 truncate mt-0.5">Soham: We need to deploy the new EventBus...</p>
-            </div>
-            <div className="w-2 h-2 rounded-full bg-indigo-500 shrink-0"></div>
-          </div>
+            );
+          })}
         </div>
       </div>
 
-      <CreateGroupModal 
-        isOpen={createGroupOpen} 
-        onClose={() => setCreateGroupOpen(false)} 
+      <NewChatModal 
+        isOpen={createChatOpen} 
+        onClose={() => setCreateChatOpen(false)} 
       />
     </>
   );

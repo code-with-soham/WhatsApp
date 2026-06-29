@@ -11,6 +11,7 @@ class SocketClient {
       auth: { token },
       transports: ['websocket'], // Ensure fast connection
       reconnectionAttempts: 5,
+      withCredentials: true,
     });
 
     this.socket.on('connect', () => {

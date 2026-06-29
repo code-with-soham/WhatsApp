@@ -24,11 +24,11 @@ interface SocketProviderProps {
 
 export const SocketProvider = ({ children }: SocketProviderProps) => {
   // Assuming authStore keeps track of the JWT
-  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
 
   useEffect(() => {
-    if (token) {
-      socketClient.connect(token);
+    if (isAuthenticated) {
+      socketClient.connect('cookie-based');
     } else {
       socketClient.disconnect();
     }
@@ -37,7 +37,7 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
       // Disconnect on unmount (though this provider usually sits at the root)
       // socketClient.disconnect();
     };
-  }, [token]);
+  }, [isAuthenticated]);
 
   const value = {
     emit: socketClient.emit.bind(socketClient),

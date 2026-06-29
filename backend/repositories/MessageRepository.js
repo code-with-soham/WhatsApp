@@ -1,4 +1,5 @@
 import Message from '../models/Message.js';
+import Attachment from '../models/Attachment.js';
 import mongoose from 'mongoose';
 
 class MessageRepository {
@@ -24,17 +25,15 @@ class MessageRepository {
   }
 
   /**
-   * Creates a message using a MongoDB transaction
+   * Creates a message without a MongoDB transaction (avoids namespace errors)
    */
-  async createMessageWithTransaction(messageData, session) {
-    const messages = await Message.create([messageData], { session });
-    const message = messages[0];
+  async createMessage(messageData) {
+    const message = await Message.create(messageData);
     
     return Message.findById(message._id)
       .populate('sender', 'name avatar')
       .populate('chat')
-      .populate('attachments')
-      .session(session);
+      .populate('attachments');
   }
 }
 

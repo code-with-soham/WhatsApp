@@ -1,13 +1,21 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAuthStore } from '../features/auth/store/auth.store';
-
-// We will build these next
 import LoginPage from '../pages/auth/LoginPage';
 import RegisterPage from '../pages/auth/RegisterPage';
+import { useNetworkSync } from '../shared/hooks/useNetworkSync';
 import HomePage from '../pages/home/HomePage';
 import DevDashboardPage from '../pages/dev/DevDashboardPage';
 import { CommandPalette } from '../widgets/CommandPalette';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  },
+});
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -15,6 +23,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 };
 
 const App = () => {
+  useNetworkSync();
+
   return (
     <Router>
       <Routes>

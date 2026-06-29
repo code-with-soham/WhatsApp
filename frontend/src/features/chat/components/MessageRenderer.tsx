@@ -76,7 +76,7 @@ export const MessageRenderer = ({ message, isOwn }: { message: any, isOwn: boole
         isOpen={contextMenu !== null}
         position={contextMenu || { x: 0, y: 0 }}
         onClose={() => setContextMenu(null)}
-        messageId={message._id || 'mock-id'}
+        messageId={message.id || 'mock-id'}
         isOwn={isOwn}
       />
     </>

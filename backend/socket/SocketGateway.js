@@ -31,14 +31,16 @@ class SocketGateway {
   }
 
   emitMessage(chat, message) {
-    // chat.users contains user IDs. We emit to all users except sender, or let frontend filter sender
-    chat.users.forEach(userId => {
+    // chat.users may be populated objects or IDs. Safely extract the ID string.
+    chat.users.forEach(user => {
+      const userId = user._id ? user._id.toString() : user.toString();
       this.emitToUser(userId, SOCKET_EVENTS.RECEIVE_MESSAGE, message);
     });
   }
 
   emitNewChat(chat) {
-    chat.users.forEach(userId => {
+    chat.users.forEach(user => {
+      const userId = user._id ? user._id.toString() : user.toString();
       this.emitToUser(userId, SOCKET_EVENTS.NEW_CHAT, chat);
     });
   }
